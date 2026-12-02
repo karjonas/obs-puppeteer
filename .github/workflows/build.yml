@@ -84,8 +84,12 @@ jobs:
 
   # Builds and tests only; there's no macOS package yet (it would need signing
   # and notarization to open without warnings).
+  #
+  # Qt 6.12, not the release version: on macOS 15.8 and 26, Qt 6.8 reports a
+  # refused connection as connected, so a stopped OBS looks reachable. Qt 6.12
+  # handles it. A macOS release would need 6.12 or later for the same reason.
   test-macos:
-    name: Build & test (macOS, prebuilt Qt)
+    name: Build & test (macOS, prebuilt Qt 6.12)
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
@@ -93,7 +97,7 @@ jobs:
       - name: Install Qt
         uses: jurplel/install-qt-action@v4
         with:
-          version: ${{ env.QT_VERSION }}
+          version: "6.12.*"
           modules: qtwebsockets
           cache: true
 
