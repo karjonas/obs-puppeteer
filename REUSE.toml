@@ -32,6 +32,19 @@ path = "resources/icons/obs/*.svg"
 SPDX-FileCopyrightText = "Copyright (C) OBS Studio contributors"
 SPDX-License-Identifier = "GPL-2.0-or-later"
 
+# QtKeychain, bundled unmodified; see 3rdparty/qtkeychain/README.obs-puppeteer.md.
+# Its sources carry their own copyright lines.
+[[annotations]]
+path = ["3rdparty/qtkeychain/**", "resources/licenses/BSD-3-Clause-QtKeychain.txt"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = [
+    "Copyright (C) 2011-2015 Frank Osterfeld <frank.osterfeld@gmail.com>",
+    "Copyright (C) 2016 Mathias Hasselmann <mathias.hasselmann@kdab.com>",
+    "Copyright (C) 2018 François Revol <revol@free.fr>",
+    "Copyright (C) 2026 Nils Schimmelmann <nschimme@gmail.com>",
+]
+SPDX-License-Identifier = "BSD-3-Clause"
+
 # The LGPL text shown in the About dialog for Qt. Not in LICENSES/, since no
 # file here is under the LGPL.
 [[annotations]]
