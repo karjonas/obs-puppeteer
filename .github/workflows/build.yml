@@ -38,6 +38,13 @@ jobs:
           modules: qtwebsockets
           cache: true
 
+      # For the Secret Service keyrings (GNOME Keyring and others); see
+      # 3rdparty/qtkeychain/CMakeLists.txt.
+      - name: Install libsecret
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libsecret-1-dev
+
       - name: Configure
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 
@@ -46,6 +53,17 @@ jobs:
 
       - name: Test
         run: ctest --test-dir build --output-on-failure
+
+      # Passwords through a real GNOME Keyring, on a session bus of its own,
+      # unlocked with a made-up password as a login would. See
+      # tests/tst_RealKeychain.cpp.
+      - name: Test with GNOME Keyring
+        run: |
+          sudo apt-get install -y -qq gnome-keyring
+          dbus-run-session -- sh -c '
+            echo -n throwaway | gnome-keyring-daemon --unlock --components=secrets > /dev/null
+            OBS_PUPPETEER_REAL_KEYCHAIN="GNOME Keyring" \
+              ctest --test-dir build -R RealKeychainTest --output-on-failure --verbose'
 
   test-windows:
     name: Build & test (Windows, prebuilt Qt)
@@ -76,10 +94,13 @@ jobs:
       - name: Build
         run: cmake --build build --parallel
 
+      # Also runs the password test through Credential Manager; see
+      # tests/tst_RealKeychain.cpp.
       - name: Test
         env:
           QT_QPA_PLATFORM: offscreen
           QT_ASSUME_STDERR_HAS_CONSOLE: "1"
+          OBS_PUPPETEER_REAL_KEYCHAIN: Credential Manager
         run: ctest --test-dir build --output-on-failure --verbose
 
   # Builds and tests only; there's no macOS package yet (it would need signing
@@ -132,6 +153,12 @@ jobs:
           version: ${{ env.QT_VERSION }}
           modules: qtwebsockets
           cache: true
+
+      # See the test job.
+      - name: Install libsecret
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libsecret-1-dev
 
       - name: Configure & build
         run: |

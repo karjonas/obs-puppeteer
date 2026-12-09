@@ -53,16 +53,50 @@ pick it. The × beside an entry (or Shift+Delete) forgets that address. Untickin
 **Remember this address** stops new addresses being saved; saved ones stay until
 you remove them.
 
+Tick **Remember password** to have the password filled in when you pick that
+address again. It is saved once OBS accepts it, and forgotten when you forget the
+address or connect to it with the box unticked. It is off by default; see
+[Security](#security) for where it is kept.
+
 Any OBS from 28.0 onwards will do: every request and event this app makes has
 been in the protocol since obs-websocket 5.0.0, which is the version OBS 28
 shipped with.
 
 ### Security
 
-**The password is never written to disk.** It lives only in memory: the field
-you type it into, and one copy inside `ObsClient` so an unexpected drop can be
-reconnected without asking again. What is stored is the host, the port, the
-addresses you have connected to before, and whether to remember them:
+**The password is only written to disk if you tick Remember password.** Otherwise
+it lives only in memory: the field you type it into, and one copy inside
+`ObsClient` so an unexpected drop can be reconnected without asking again.
+
+When you do tick it, the password goes in the system keychain, through
+[QtKeychain](https://github.com/frankosterfeld/qtkeychain):
+
+- **Windows**: Credential Manager.
+- **macOS**: the Keychain.
+- **Linux**: a Secret Service keyring (GNOME Keyring, KeePassXC, or KWallet with
+  its Secret Service support) or KWallet. KWallet only counts once a wallet has
+  been created, so one that came along with other software doesn't pop up a
+  dialog on the first save.
+
+The **(i)** next to the box names the keychain, so you know where to find the
+password to look at or delete it.
+
+**On Linux without a keyring running, it is saved unencrypted**, as plain text in
+the settings file below. The box then reads **Remember password (unencrypted)**,
+and the note under it says why. Install and run GNOME Keyring, KWallet or
+another Secret Service keyring to keep it encrypted. A password already saved in plain text stays there until
+you connect to that address again with a keyring running, or forget the address.
+
+A keyring protects the password from anyone who copies the file, from backups
+and from dotfiles synced elsewhere. On Linux and Windows it does not protect it
+from other programs running as you: the keyring is unlocked when you log in.
+Hashing it instead would not work, since the app needs the password itself to
+answer OBS's challenge each time it connects. Note too that OBS keeps the same password in
+plain text, in obs-websocket's `config.json`.
+
+The settings store the host, the port, the addresses you have connected to
+before, whether to remember them and their passwords, which addresses have a
+password saved, and the passwords themselves when there is no keyring:
 
 - **Linux**: in `~/.config/obs-puppeteer/obs-puppeteer.conf`
 - **Windows**: in the registry, under
@@ -71,9 +105,10 @@ addresses you have connected to before, and whether to remember them:
 
 Beyond that, be aware of what the protocol itself does and does not protect:
 
-- **Authentication is challenge–response.** obs-websocket 5.x salts and hashes
-  the password per connection (SHA-256), so it is not sent in the clear and a
-  captured handshake cannot be replayed against a new challenge.
+- **Authentication is challenge–response.** obs-websocket 5.x hashes the
+  password with a salt (SHA-256) and then with a challenge that is new for
+  every connection, so it is not sent in the clear and a captured handshake
+  cannot be replayed against a new challenge.
 - **Nothing else is encrypted.** The connection is plain `ws://`. Everything
   after the handshake — scene and source names, and the preview thumbnails,
   which are pictures of what OBS is showing — crosses the network in the clear.

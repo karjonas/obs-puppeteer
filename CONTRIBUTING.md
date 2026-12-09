@@ -10,8 +10,11 @@ keep the copyright to what you contribute.
 
 ## Building
 
-Requires Qt 6.8+ (Core, Gui, Qml, Quick, QuickControls2, WebSockets, Svg) and
-CMake 3.21+.
+Requires Qt 6.8+ (Core, Gui, Qml, Quick, QuickControls2, WebSockets, Svg, and
+DBus on Linux) and CMake 3.21+. On Linux, also install libsecret's development
+package (`libsecret-1-dev` on Debian and Ubuntu, `libsecret` on Arch) so
+passwords can be kept in GNOME Keyring and other Secret Service keyrings;
+without it only KWallet works. QtKeychain is bundled in `3rdparty/`.
 
 Ubuntu 22.04 and 24.04 ship older Qt (6.2 and 6.4), so the build can't use
 their packages. Use the AppImage there, or install Qt 6.8+ with the
@@ -78,6 +81,26 @@ around the same `MockObsServer` - so none of them need a real OBS:
 - `tst_AboutDialog.qml`: that the About dialog opens, names the Qt it runs
   on, carries both licence texts, and scrolls rather than spilling out of the
   shortest window the app allows
+
+Saved passwords have two more:
+
+- `tst_KeyringChoice`: which keyring is used on Linux, and the name the form
+  shows for it, for made-up sessions (GNOME Keyring, KeePassXC, KWallet with and
+  without a wallet, on Plasma and off it, `QTKEYCHAIN_BACKEND` set). Plain logic,
+  so it runs everywhere.
+- `tst_RealKeychain`: saves, reads and removes a password through the real
+  system keychain. It skips itself unless `OBS_PUPPETEER_REAL_KEYCHAIN` names
+  the keychain it should find, so a normal run never touches yours. CI runs it
+  against a throwaway GNOME Keyring on Linux and against Credential Manager on
+  Windows. To run it on Linux without your own keyring:
+
+  ```sh
+  dbus-run-session -- sh -c '
+    echo -n throwaway | gnome-keyring-daemon --unlock --components=secrets > /dev/null
+    OBS_PUPPETEER_REAL_KEYCHAIN="GNOME Keyring" ctest --test-dir build -R RealKeychainTest -V'
+  ```
+
+The QML tests use a keychain in memory instead (see `tests/qml/main.cpp`).
 
 The `OBSPuppeteer` QML module is built as its own static library
 (`obs-puppeteer-qml`) precisely so it can be shared between the app and these

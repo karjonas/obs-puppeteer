@@ -165,6 +165,11 @@ Dialog {
                 }
 
                 Prose {
+                    objectName: "aboutQtKeychain"
+                    text: qsTr("Passwords are kept with <a href=\"https://github.com/frankosterfeld/qtkeychain\">QtKeychain</a>, © Frank Osterfeld and others, under the <a href=\"license:BSD-3-Clause\">BSD 3-Clause License</a>.")
+                }
+
+                Prose {
                     text: qsTr("Icons, colours and metrics from OBS Studio, © OBS Studio contributors, under the GNU General Public License, version 2 or later.")
                 }
 

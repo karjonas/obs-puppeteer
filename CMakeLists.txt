@@ -11,6 +11,10 @@ set(CMAKE_AUTOMOC ON)
 # Svg isn't used from code, but its image format plugin is what loads the SVG
 # icons; without it they silently don't render.
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 Svg WebSockets)
+if(UNIX AND NOT APPLE)
+    # Asks the session bus which keyring is running; see PasswordStore.
+    find_package(Qt6 REQUIRED COMPONENTS DBus)
+endif()
 
 # 6.8 for Popup.popupType, which the popups set to Popup.Item so they stay drawn
 # in the window if Qt's default changes. Most of the code would work with 6.5.
@@ -21,6 +25,14 @@ if(WIN32)
     configure_file(resources/win/app.rc.in "${CMAKE_CURRENT_BINARY_DIR}/app.rc" @ONLY)
     set(APP_ICON_RESOURCE "${CMAKE_CURRENT_BINARY_DIR}/app.rc")
 endif()
+
+# Keeps remembered passwords in the system keychain. Bundled; see
+# 3rdparty/qtkeychain/README.obs-puppeteer.md. Its macOS part is Objective-C++,
+# and CMake wants the language enabled where the app that links it is defined.
+if(APPLE)
+    enable_language(OBJCXX)
+endif()
+add_subdirectory(3rdparty/qtkeychain)
 
 # A static library, so the QML tests can import the same module.
 qt_add_library(obs-puppeteer-qml STATIC)
@@ -35,6 +47,8 @@ foreach(icon audio mute visible invisible close)
 endforeach()
 set_source_files_properties(resources/icons/obs-puppeteer.svg
     PROPERTIES QT_RESOURCE_ALIAS icons/obs-puppeteer.svg)
+set_source_files_properties(resources/icons/info.svg
+    PROPERTIES QT_RESOURCE_ALIAS icons/info.svg)
 
 qt_add_qml_module(obs-puppeteer-qml
     URI OBSPuppeteer
@@ -48,6 +62,7 @@ qt_add_qml_module(obs-puppeteer-qml
         resources/icons/obs/invisible.svg
         resources/icons/obs/close.svg
         resources/icons/obs-puppeteer.svg
+        resources/icons/info.svg
     QML_FILES
         qml/Main.qml
         qml/Theme.qml
@@ -75,6 +90,10 @@ qt_add_qml_module(obs-puppeteer-qml
         src/SystemFonts.h
         src/AppInfo.h
         src/ConnectionProbe.cpp
+        src/PasswordStore.h
+        src/PasswordStore.cpp
+        src/KeyringChoice.h
+        src/KeyringChoice.cpp
 )
 
 target_include_directories(obs-puppeteer-qml
@@ -91,20 +110,29 @@ target_link_libraries(obs-puppeteer-qml
         Qt6::QuickControls2
         Qt6::Svg
         Qt6::WebSockets
+    PRIVATE
+        qtkeychain
 )
+if(UNIX AND NOT APPLE)
+    target_link_libraries(obs-puppeteer-qml PRIVATE Qt6::DBus)
+endif()
 
 # The licence texts shown in the About dialog, compiled in so every build
 # carries them. Aliased to sit together under :/licenses/; the LGPL lives
-# outside LICENSES/ because no file in the repository is under it.
+# outside LICENSES/ because no file in the repository is under it, and
+# QtKeychain's carries its copyright lines, which the BSD licence asks for.
 set_source_files_properties(LICENSES/GPL-3.0-or-later.txt
     PROPERTIES QT_RESOURCE_ALIAS GPL-3.0-or-later.txt)
 set_source_files_properties(resources/licenses/LGPL-3.0-or-later.txt
     PROPERTIES QT_RESOURCE_ALIAS LGPL-3.0-or-later.txt)
+set_source_files_properties(resources/licenses/BSD-3-Clause-QtKeychain.txt
+    PROPERTIES QT_RESOURCE_ALIAS BSD-3-Clause.txt)
 qt_add_resources(obs-puppeteer-qml "licenses"
     PREFIX /licenses
     FILES
         LICENSES/GPL-3.0-or-later.txt
         resources/licenses/LGPL-3.0-or-later.txt
+        resources/licenses/BSD-3-Clause-QtKeychain.txt
 )
 
 qt_add_executable(obs-puppeteer

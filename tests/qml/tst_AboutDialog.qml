@@ -57,11 +57,12 @@ TestCase {
         verify(details.text.indexOf(AppInfo.platform) !== -1)
     }
 
-    // The GPL for the app, the LGPL for Qt.
+    // The GPL for the app, the LGPL for Qt, the BSD licence for QtKeychain.
     function test_the_licence_texts_are_compiled_in_data() {
         return [
             { tag: "GPL", id: "GPL-3.0-or-later", heading: "GNU GENERAL PUBLIC LICENSE" },
             { tag: "LGPL", id: "LGPL-3.0-or-later", heading: "GNU LESSER GENERAL PUBLIC LICENSE" },
+            { tag: "BSD", id: "BSD-3-Clause", heading: "QtKeychain" },
         ]
     }
 
