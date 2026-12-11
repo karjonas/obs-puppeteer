@@ -73,18 +73,24 @@ Choice choose(const Session &session)
 {
     const bool kwallet = kwalletUsable(session);
 
-    // The user picked one: trust it, and only work out the name.
+    // The user picked one: trust it, and only work out the name. The Secret
+    // Service still needs libsecret.
     const QByteArray &override = session.backendOverride;
-    if (override == "libsecret" || override == "gnome")
+    if (override == "libsecret" || override == "gnome") {
+        if (!session.libsecretLoads)
+            return {};
         return { Keyring::SecretService, secretServiceName(session.secretServiceProgram) };
+    }
     if (override == "kwallet6")
         return { Keyring::KWallet6, kwalletName() };
     if (override == "kwallet5")
         return { Keyring::KWallet5, kwalletName() };
 
-    // The Secret Service, unless it's KWallet's own and there's no wallet.
+    // The Secret Service, unless it's KWallet's own and there's no wallet, or
+    // libsecret won't load. KWallet's own API below doesn't need libsecret.
     const QString &program = session.secretServiceProgram;
-    const bool secretService = onBus(session, secrets) && (!isKWalletProgram(program) || kwallet);
+    const bool secretService = session.libsecretLoads && onBus(session, secrets)
+            && (!isKWalletProgram(program) || kwallet);
 
     // KWallet by its own API.
     Keyring kwalletApi = Keyring::None;

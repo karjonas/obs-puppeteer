@@ -206,9 +206,13 @@ jobs:
           egl_dir=build/AppDir/usr/plugins/wayland-graphics-integration-client
           mkdir -p "$egl_dir"
           cp "$QT_ROOT_DIR/plugins/wayland-graphics-integration-client/libqt-plugin-wayland-egl.so" "$egl_dir/"
+          # QtKeychain loads libsecret when first asked, so linuxdeploy doesn't
+          # see it. It has to come along: the AppImage brings its own GLib, and
+          # the system's libsecret may need a newer one, which then doesn't load.
           ./linuxdeploy-x86_64.AppImage --appimage-extract-and-run \
             --appdir build/AppDir \
             --executable build/obs-puppeteer \
+            --library /usr/lib/x86_64-linux-gnu/libsecret-1.so.0 \
             --deploy-deps-only "$egl_dir" \
             --desktop-file resources/obs-puppeteer.desktop \
             --icon-file resources/icons/obs-puppeteer.png \
@@ -236,6 +240,9 @@ jobs:
           (cd "$RUNNER_TEMP" && "$GITHUB_WORKSPACE/dist/obs-puppeteer-x86_64.AppImage" --appimage-extract > /dev/null)
           test -f "$RUNNER_TEMP/squashfs-root/usr/plugins/wayland-graphics-integration-client/libqt-plugin-wayland-egl.so" \
             || { echo "wayland-egl client buffer plugin missing from AppImage"; exit 1; }
+          # Nor can it test the keyring, so check libsecret is there too.
+          test -f "$RUNNER_TEMP/squashfs-root/usr/lib/libsecret-1.so.0" \
+            || { echo "libsecret missing from AppImage"; exit 1; }
 
       # A week: releases keep their own copies.
       - uses: actions/upload-artifact@v4

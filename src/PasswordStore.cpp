@@ -18,6 +18,7 @@
 #if defined(Q_OS_UNIX) && !defined(Q_OS_APPLE)
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
+#include <QLibrary>
 #endif
 
 namespace {
@@ -64,10 +65,34 @@ QString programStartedFor(const QString &name)
     return {};
 }
 
+// Whether QtKeychain can reach the Secret Service: it was built with libsecret,
+// and loads it by this name when first asked, needing these functions. Loading
+// fails if it isn't installed, or if it needs a newer GLib than the one already
+// loaded, as in an AppImage that brings its own GLib but not libsecret.
+bool libsecretLoads()
+{
+#if defined(QTKEYCHAIN_HAS_LIBSECRET)
+    QLibrary libsecret(QStringLiteral("secret-1"), 0);
+    if (!libsecret.load())
+        return false;
+    for (const char *function :
+         { "secret_password_lookup", "secret_password_lookup_finish", "secret_password_store",
+           "secret_password_store_finish", "secret_password_clear",
+           "secret_password_clear_finish", "secret_password_free", "secret_error_get_quark" }) {
+        if (!libsecret.resolve(function))
+            return false;
+    }
+    return true;
+#else
+    return false;
+#endif
+}
+
 KeyringChoice::Session linuxSession()
 {
     KeyringChoice::Session session;
     session.backendOverride = qgetenv("QTKEYCHAIN_BACKEND");
+    session.libsecretLoads = libsecretLoads();
     session.kdeDesktop = qEnvironmentVariable("XDG_CURRENT_DESKTOP")
                                  .split(QLatin1Char(':'))
                                  .contains(QLatin1String("KDE"), Qt::CaseInsensitive);
@@ -110,17 +135,13 @@ Keychain detectKeychain()
 #elif defined(Q_OS_APPLE)
     return { QKeychain::isAvailable(), QStringLiteral("Keychain") };
 #elif defined(Q_OS_UNIX)
-    // QKeychain::isAvailable() is true whenever libsecret loads, with or
-    // without a keyring to answer it, so that's worked out here instead.
+    // Not QKeychain::isAvailable(): it's true if any of its backends answers,
+    // such as KWallet with no wallet, even when the one it would use can't.
     const KeyringChoice::Choice choice = KeyringChoice::choose(linuxSession());
     if (choice.keyring == KeyringChoice::Keyring::None)
         return {};
     if (qEnvironmentVariableIsEmpty("QTKEYCHAIN_BACKEND"))
         qputenv("QTKEYCHAIN_BACKEND", KeyringChoice::backendFor(choice.keyring));
-    // libsecret still has to load for the Secret Service. It's asked first,
-    // so this doesn't go on to start KWallet.
-    if (choice.keyring == KeyringChoice::Keyring::SecretService && !QKeychain::isAvailable())
-        return {};
     return { true, choice.name };
 #else
     return {};

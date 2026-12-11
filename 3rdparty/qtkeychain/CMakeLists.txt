@@ -59,7 +59,10 @@ elseif(UNIX)
         pkg_check_modules(LIBSECRET IMPORTED_TARGET libsecret-1)
     endif()
     if(LIBSECRET_FOUND)
-        target_compile_definitions(qtkeychain PRIVATE HAVE_LIBSECRET=1)
+        # QTKEYCHAIN_HAS_LIBSECRET tells the app it was built with it.
+        target_compile_definitions(qtkeychain
+            PRIVATE HAVE_LIBSECRET=1
+            INTERFACE QTKEYCHAIN_HAS_LIBSECRET)
         target_link_libraries(qtkeychain PRIVATE PkgConfig::LIBSECRET)
     else()
         message(WARNING "libsecret-1 not found: passwords can only be kept in "

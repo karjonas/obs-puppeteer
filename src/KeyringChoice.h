@@ -39,6 +39,11 @@ struct Session
     // The desktop is KDE Plasma, which would rather use KWallet.
     bool kdeDesktop = false;
 
+    // libsecret, which the Secret Service is reached through, can be loaded.
+    // QtKeychain loads it when it's needed, so it can be missing, or not load
+    // because it needs a newer GLib than the one already loaded.
+    bool libsecretLoads = true;
+
     // QTKEYCHAIN_BACKEND as the user set it, if they did.
     QByteArray backendOverride;
 };

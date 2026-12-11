@@ -45,6 +45,13 @@ Session onKde(Session s)
     return s;
 }
 
+// libsecret missing, or not loading next to an older GLib (an AppImage's).
+Session withoutLibsecret(Session s)
+{
+    s.libsecretLoads = false;
+    return s;
+}
+
 Session overridden(Session s, QByteArray backend)
 {
     s.backendOverride = std::move(backend);
@@ -134,6 +141,24 @@ private slots:
         QTest::newRow("GNOME Keyring on Plasma, KWallet never set up")
                 << onKde(withProgram(session({ secrets }, { kwalletd6 }), "gnome-keyring-daemon"))
                 << Keyring::SecretService << "GNOME Keyring";
+
+        // Without libsecret the Secret Service can't be reached, but KWallet's
+        // own API still can.
+        QTest::newRow("GNOME Keyring, no libsecret")
+                << withoutLibsecret(withProgram(session({ secrets }), "gnome-keyring-daemon"))
+                << Keyring::None << none;
+        QTest::newRow("KWallet's Secret Service with a wallet, no libsecret")
+                << withoutLibsecret(
+                           withWallet(withProgram(session({ secrets, kwalletd6 }), "ksecretd")))
+                << Keyring::KWallet6 << "KWallet";
+        QTest::newRow("GNOME Keyring and a KWallet wallet, no libsecret")
+                << withoutLibsecret(withWallet(
+                           withProgram(session({ secrets, kwalletd6 }), "gnome-keyring-daemon")))
+                << Keyring::KWallet6 << "KWallet";
+        QTest::newRow("override libsecret, no libsecret")
+                << withoutLibsecret(
+                           overridden(withProgram(session({ secrets }), "keepassxc"), "libsecret"))
+                << Keyring::None << none;
 
         // QTKEYCHAIN_BACKEND set by the user wins.
         QTest::newRow("override libsecret")
