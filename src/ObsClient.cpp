@@ -9,6 +9,7 @@
 #include <QUrl>
 #include <QUuid>
 #include <QDateTime>
+#include <QDeadlineTimer>
 #include <QDebug>
 
 #include <cmath>
@@ -68,6 +69,22 @@ qreal levelFractionFromMultiplier(qreal multiplier)
         return 0.0;
     const qreal db = 20.0 * std::log10(multiplier);
     return qBound(0.0, (db - kMeterFloorDb) / -kMeterFloorDb, 1.0);
+}
+
+// Monotonic, so clock adjustments don't move the stream time.
+qint64 monotonicMs()
+{
+    return QDeadlineTimer::current().deadline();
+}
+
+// HH:MM:SS.mmm, as in obs-websocket's outputTimecode.
+QString timecodeFromMs(qint64 ms)
+{
+    const auto pad = [](qint64 value, int width) {
+        return QStringLiteral("%1").arg(value, width, 10, QLatin1Char('0'));
+    };
+    return pad(ms / 3600000, 2) + QLatin1Char(':') + pad(ms / 60000 % 60, 2) + QLatin1Char(':')
+            + pad(ms / 1000 % 60, 2) + QLatin1Char('.') + pad(ms % 1000, 3);
 }
 
 bool isLikelyAudioInputKind(const QString &kind)
@@ -224,6 +241,7 @@ void ObsClient::disconnectFromObs()
     m_streaming = false;
     m_recording = false;
     m_streamTimecode = QStringLiteral("00:00:00");
+    m_streamStartMs.reset();
     m_recordTimecode = QStringLiteral("00:00:00");
     m_recordDirectory.clear();
     m_videoAspect = 16.0 / 9.0;
@@ -286,6 +304,8 @@ void ObsClient::onSocketError(QAbstractSocket::SocketError error)
 void ObsClient::onSocketDisconnected()
 {
     const bool wasConnected = m_state == Authenticated;
+    // The stream may be restarted unseen while the connection is down.
+    m_streamStartMs.reset();
     m_statusTimer.stop();
     m_previewTimer.stop();
     // The dropped callbacks would have cleared this set, so clear it here or
@@ -475,7 +495,14 @@ void ObsClient::handleEvent(const QJsonObject &d)
                || eventType == QStringLiteral("InputNameChanged")) {
         requestInputList();
     } else if (eventType == QStringLiteral("StreamStateChanged")) {
+        // OBS reports itself inactive while it reconnects to the streaming
+        // service, but the stream is still live.
+        if (data.value(QStringLiteral("outputState")).toString()
+            == QStringLiteral("OBS_WEBSOCKET_OUTPUT_RECONNECTING"))
+            return;
         m_streaming = data.value(QStringLiteral("outputActive")).toBool();
+        if (!m_streaming)
+            m_streamStartMs.reset();
         emit streamingChanged();
     } else if (eventType == QStringLiteral("RecordStateChanged")) {
         m_recording = data.value(QStringLiteral("outputActive")).toBool();
@@ -795,6 +822,17 @@ void ObsClient::requestStreamStatus()
                     emit streamingChanged();
                     m_streamTimecode = data.value(QStringLiteral("outputTimecode"))
                                                .toString(QStringLiteral("00:00:00"));
+                    // OBS restarts its duration when it reconnects to the streaming
+                    // service, so count from the earliest start it has implied.
+                    const QJsonValue duration = data.value(QStringLiteral("outputDuration"));
+                    if (!m_streaming) {
+                        m_streamStartMs.reset();
+                    } else if (duration.isDouble()) {
+                        const qint64 nowMs = monotonicMs();
+                        const qint64 startMs = nowMs - qint64(duration.toDouble());
+                        m_streamStartMs = qMin(m_streamStartMs.value_or(startMs), startMs);
+                        m_streamTimecode = timecodeFromMs(nowMs - *m_streamStartMs);
+                    }
                     emit streamTimecodeChanged();
 
                     m_streamSkippedFrames =

@@ -14,6 +14,7 @@
 #include <QHash>
 #include <QSet>
 #include <functional>
+#include <optional>
 
 // Client for the obs-websocket 5.x protocol:
 // https://github.com/obsproject/obs-websocket/blob/master/docs/generated/protocol.md
@@ -266,6 +267,8 @@ private:
     bool m_streaming = false;
     bool m_recording = false;
     QString m_streamTimecode = QStringLiteral("00:00:00");
+    // When the stream went live, on the monotonic clock; unset while not live.
+    std::optional<qint64> m_streamStartMs;
     QString m_recordTimecode = QStringLiteral("00:00:00");
     QString m_recordDirectory;
 

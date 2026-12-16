@@ -81,6 +81,7 @@ private slots:
     void audioControlRequestsUseCorrectTypes();
 
     void streamAndRecordStatusParsed();
+    void streamTimeSurvivesObsReconnecting();
     void recordDirectoryFollowsObs();
     void streamAndRecordControlRequestsUseCorrectTypes();
 
@@ -853,6 +854,58 @@ void TestObsClient::streamAndRecordStatusParsed()
     QTRY_VERIFY(client.recording());
     QTRY_COMPARE(client.streamTimecode(), QStringLiteral("00:01:02.123"));
     QTRY_COMPARE(client.recordTimecode(), QStringLiteral("00:03:04.500"));
+}
+
+// OBS's own duration restarts when it reconnects to the streaming service.
+void TestObsClient::streamTimeSurvivesObsReconnecting()
+{
+    MockObsServer server;
+    QVERIFY(server.start());
+    autoIdentify(server);
+
+    qint64 durationMs = 3600000;
+    connect(&server, &MockObsServer::requestReceived, &server,
+            [&](const QString &type, const QString &requestId, const QJsonObject &) {
+                if (type == QStringLiteral("GetStreamStatus")) {
+                    QJsonObject responseData;
+                    responseData[QStringLiteral("outputActive")] = true;
+                    responseData[QStringLiteral("outputDuration")] = durationMs;
+                    server.sendRequestResponse(requestId, true, responseData);
+                } else {
+                    server.sendRequestResponse(requestId, true, { });
+                }
+            });
+    const auto sendState = [&](const QString &state, bool active) {
+        server.sendEvent(QStringLiteral("StreamStateChanged"),
+                         QJsonObject{ { QStringLiteral("outputActive"), active },
+                                      { QStringLiteral("outputState"), state } });
+    };
+    const auto waitForPoll = [&] {
+        const int answered = server.answeredCount(QStringLiteral("GetStreamStatus"));
+        return QTest::qWaitFor(
+                [&] { return server.answeredCount(QStringLiteral("GetStreamStatus")) > answered; });
+    };
+
+    ObsClient client;
+    client.connectToObs(QStringLiteral("127.0.0.1"), server.port(), QString());
+    QTRY_VERIFY(client.streamTimecode().startsWith(QStringLiteral("01:00:0")));
+
+    QSignalSpy timecodeSpy(&client, &ObsClient::streamTimecodeChanged);
+    QSignalSpy streamingSpy(&client, &ObsClient::streamingChanged);
+    sendState(QStringLiteral("OBS_WEBSOCKET_OUTPUT_RECONNECTING"), false);
+    durationMs = 0;
+    QVERIFY(waitForPoll());
+    timecodeSpy.clear();
+    QTRY_VERIFY(!timecodeSpy.isEmpty());
+    QVERIFY(!streamingSpy.isEmpty());
+    QVERIFY(client.streaming());
+    QVERIFY2(client.streamTimecode().startsWith(QStringLiteral("01:00:0")),
+             qPrintable(client.streamTimecode()));
+
+    // A new stream does start from zero.
+    sendState(QStringLiteral("OBS_WEBSOCKET_OUTPUT_STOPPED"), false);
+    sendState(QStringLiteral("OBS_WEBSOCKET_OUTPUT_STARTED"), true);
+    QTRY_VERIFY(client.streamTimecode().startsWith(QStringLiteral("00:00:0")));
 }
 
 // Read on connect and again when recording starts or stops.
