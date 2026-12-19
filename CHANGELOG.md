@@ -4,6 +4,15 @@ Notable changes to OBS Puppeteer. Dates are release dates; this project follows
 [semantic versioning](https://semver.org/), and anything below 1.0 may still
 change shape between releases.
 
+## 0.2.0 — 2026-12-19
+
+- **Remember password**, off by default: saves the password once OBS accepts it
+  and fills it in when that address is picked again. It goes in the system
+  keychain, which the (i) next to the box names; on Linux without a keyring it is
+  saved unencrypted, and the box says so. See the README's Security section.
+- The LIVE time no longer restarts from zero when OBS loses the streaming service
+  and reconnects; like the clock in OBS, it keeps counting until the stream stops.
+
 ## 0.1.1 — 2026-10-11
 
 - When OBS quits, the app now retries quietly with one steady "Reconnecting…"

@@ -40,6 +40,12 @@
   </provides>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="0.2.0" date="2026-12-19">
+      <description>
+        <p>Remember password: the password can be saved in the system keychain and filled in when the address is picked again.</p>
+        <p>The live time keeps counting when OBS reconnects to the streaming service.</p>
+      </description>
+    </release>
     <release version="0.1.1" date="2026-10-11">
       <description>
         <p>Quieter reconnecting when OBS quits, and a steadier connection form.</p>
